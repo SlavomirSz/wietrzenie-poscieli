@@ -75,6 +75,14 @@ footer a{color:inherit}
 label.chk{display:inline-flex;align-items:center;gap:6px;font-size:.9rem;color:var(--soft)}
 .meta{margin-top:8px;color:var(--soft);font-size:.9rem}
 .big{font-size:1.1rem;font-weight:800;padding:12px 22px;background:#2f74bf;color:#fff;border:0;box-shadow:0 6px 16px rgba(47,116,191,.35)}
+dialog{border:0;border-radius:22px;padding:20px;width:min(92vw,420px);background:var(--card);color:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(20,30,45,.55)}
+dialog h2{margin:0 0 6px}
+dialog input[type=time]{font-size:1.5rem;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:transparent;color:inherit;margin:8px 0}
+.dlgbtns{display:grid;gap:8px;margin-top:14px}
+.dlgbtns button{width:100%;padding:11px}
+.dlgbtns .lnk{display:block;text-align:center;padding:11px;border:1px solid var(--line);border-radius:999px;color:inherit;text-decoration:none;background:var(--card)}
+#rerr{color:var(--bad);font-weight:600;min-height:1.2em}
 #app[hidden]~#app2{display:none}
 .hrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .del{border:0;background:transparent;color:var(--soft);padding:2px 8px}
@@ -108,7 +116,7 @@ input[type=date]{border:1px solid var(--line);border-radius:12px;padding:7px 10p
     <div class="sheetwrap"><span class="pin l"></span><span class="pin r"></span>
       <div class="sheet" id="sheet"></div>
     </div>
-  </div>
+    </div>
   <div id="quick" style="text-align:center;margin:18px 0 4px"><button id="aired" class="big">🌬️ Pościel się wietrzy!</button><div class="meta" id="qlast"></div></div>
   <div id="app2">
     <h2>Co wpływa na wynik</h2>
@@ -122,12 +130,38 @@ input[type=date]{border:1px solid var(--line);border-radius:12px;padding:7px 10p
   <section id="mine">
     <h2>Moja pościel 🛏️</h2>
     <div class="joy" id="msg" style="margin-top:0"></div>
+
     <div class="grid" id="mstats"></div>
     <h2>Historia wietrzenia</h2>
     <ul class="tips" id="mlist"></ul>
     <div class="addrow"><input type="date" id="mdate" aria-label="Data wcześniejszego wietrzenia"><button id="madd">Dodaj wcześniejsze wietrzenie</button></div>
     <div id="mnote" class="meta"></div>
   </section>
+  <dialog id="dlg" aria-labelledby="dlgt">
+    <div id="rstep1">
+      <h2 id="dlgt">Pościel się wietrzy! 🌬️</h2>
+      <p style="margin:0">Dodać przypomnienie o zdjęciu pościeli?</p>
+      <label>Przypomnij o godzinie:<br><input type="time" id="rtime"></label>
+      <div class="meta" id="rhint"></div>
+      <div id="rerr" role="alert"></div>
+      <div class="dlgbtns">
+        <button type="button" class="big" id="rset">⏰ Zapisz i dodaj przypomnienie</button>
+        <button type="button" id="rnone">Zapisz, ale bez przypomnienia</button>
+        <button type="button" id="rcancel">Anuluj</button>
+      </div>
+    </div>
+    <div id="rdone" hidden>
+      <h2>Zapisane! 🌼</h2>
+      <p style="margin:0">Przypomnienie na <b id="rdtime"></b> trzeba jeszcze dodać do kalendarza. Wybierz sposób:</p>
+      <div class="dlgbtns">
+        <button type="button" class="big" id="rshare">📅 Dodaj do kalendarza</button>
+        <a class="lnk" id="rgcal" target="_blank" rel="noopener">Otwórz w Kalendarzu Google</a>
+        <button type="button" id="rfile">Pobierz plik .ics</button>
+        <button type="button" id="rclose">Gotowe</button>
+      </div>
+      <div class="meta" id="rtip"></div>
+    </div>
+  </dialog>
   <footer>Dane pogodowe: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). To wskazówka, nie wyrocznia: spójrz też w niebo. ☁️</footer>
 </main>
 
@@ -268,11 +302,55 @@ function renderMine(){
  const L=air.slice().reverse().slice(0,10);
  $("#mlist").innerHTML=n?L.map(t=>`<li class="hrow"><span>🌬️ ${esc(lt(t,{weekday:"short",day:"numeric",month:"long",year:"numeric"}))}, ${esc(new Date(t).toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"}))}</span><button class="del" data-t="${esc(t)}" aria-label="Usuń wpis">✕</button></li>`).join("")+(n>10?`<li>…i ${n-10} starszych wpisów</li>`:""):"<li>Na razie pusto. Pierwsze wietrzenie przed Tobą! 🌤️</li>";
 }
-$("#aired").onclick=()=>{
+function recAir(){
  const last=air.length?+new Date(air[air.length-1]):0;
- if(Date.now()-last<30*60*1000){$("#qlast").textContent="Już zapisane przed chwilą. Pościel dziękuje! 😊";return}
- air.push(new Date().toISOString());saveAir();$("#qlast").textContent="Zapisane! Pościel dziękuje. 🌼";
+ if(Date.now()-last<30*60*1000)return false;
+ air.push(new Date().toISOString());saveAir();return true;
+}
+function sugg(){
+ const p=n=>String(n).padStart(2,"0"),now=new Date();let t=null,hint="";
+ try{if(state){const r=analyze(0);if(!r.none){t=new Date();t.setHours(r.end,0,0,0);hint="Sugestia z prognozy: koniec najlepszego okna ("+p(r.end)+":00). Zachód słońca: "+fmt(hm(state.w.daily.sunset[0]))+"."}}}catch(e){}
+ if(!t||t<=new Date(now.getTime()+10*60000)){t=new Date(now.getTime()+60*60000);hint=state?"Najlepsze okno z prognozy już minęło, więc sugeruję za godzinę.":"Sugestia: za godzinę."}
+ t=new Date(Math.ceil(t.getTime()/300000)*300000);
+ return{t:p(t.getHours())+":"+p(t.getMinutes()),hint};
+}
+function icsFor(t){
+ const p=n=>String(n).padStart(2,"0"),f=d=>d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+"T"+p(d.getHours())+p(d.getMinutes())+"00",u=new Date();
+ const st=u.getUTCFullYear()+p(u.getUTCMonth()+1)+p(u.getUTCDate())+"T"+p(u.getUTCHours())+p(u.getUTCMinutes())+p(u.getUTCSeconds())+"Z";
+ return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Wietrzenie poscieli//PL","CALSCALE:GREGORIAN","BEGIN:VEVENT","UID:"+Date.now()+"@wietrzenie-poscieli","DTSTAMP:"+st,"DTSTART:"+f(t),"DTEND:"+f(new Date(t.getTime()+15*60000)),"SUMMARY:Zdejmij pościel 🛏️","DESCRIPTION:Czas zdjąć pościel z balkonu. Miłego dnia!","BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Zdejmij pościel z balkonu","TRIGGER:PT0S","END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
+}
+let rT=null;
+function gcalUrl(t){
+ const p=n=>String(n).padStart(2,"0"),f=d=>d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+"T"+p(d.getHours())+p(d.getMinutes())+"00";
+ return "https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent("Zdejmij pościel 🛏️")+"&dates="+f(t)+"/"+f(new Date(t.getTime()+15*60000))+"&details="+encodeURIComponent("Czas zdjąć pościel z balkonu. Miłego dnia!");
+}
+const icsFile=t=>new File([icsFor(t)],"zdejmij-poscie.ics",{type:"text/calendar"});
+function dlIcs(t){
+ const a=document.createElement("a");a.href=URL.createObjectURL(icsFile(t));a.download="zdejmij-poscie.ics";
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+ $("#rtip").textContent="Plik został pobrany. Otwórz go z powiadomienia „Pobrano” albo z folderu Pobrane (aplikacji Pliki), a telefon zaproponuje dodanie do kalendarza.";
+}
+$("#aired").onclick=()=>{const s=sugg();$("#rtime").value=s.t;$("#rhint").textContent=s.hint;$("#rerr").textContent="";$("#rstep1").hidden=false;$("#rdone").hidden=true;$("#dlg").showModal()};
+$("#rcancel").onclick=()=>$("#dlg").close();
+$("#rnone").onclick=()=>{$("#dlg").close();$("#qlast").textContent=recAir()?"Zapisane! Pościel dziękuje. 🌼":"Już zapisane przed chwilą. Pościel dziękuje! 😊"};
+$("#rset").onclick=()=>{
+ const v=$("#rtime").value;if(!v){$("#rerr").textContent="Wybierz godzinę przypomnienia.";return}
+ const [hh,mm]=v.split(":").map(Number),t=new Date();t.setHours(hh,mm,0,0);
+ if(t<=new Date()){$("#rerr").textContent="Ta godzina już minęła. Wybierz późniejszą. 🙂";return}
+ rT=t;const ok=recAir();
+ $("#qlast").textContent=(ok?"Zapisane! ":"Wietrzenie było już zapisane. ")+"Dokończ dodanie przypomnienia w kalendarzu. 🌼";
+ $("#rdtime").textContent=v;$("#rgcal").href=gcalUrl(t);
+ $("#rtip").textContent="Jeśli nie widzisz Kalendarza na liście, użyj pobrania pliku albo Kalendarza Google.";
+ $("#rstep1").hidden=true;$("#rdone").hidden=false;
 };
+$("#rshare").onclick=async()=>{
+ if(!rT)return;const f=icsFile(rT);
+ try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Zdejmij pościel"});return}}
+ catch(e){if(e&&e.name==="AbortError")return}
+ dlIcs(rT);
+};
+$("#rfile").onclick=()=>{if(rT)dlIcs(rT)};
+$("#rclose").onclick=()=>$("#dlg").close();
 $("#madd").onclick=()=>{
  const v=$("#mdate").value;if(!v){$("#mnote").textContent="Wybierz najpierw datę.";return}
  const t=new Date(v+"T12:00:00");
@@ -284,7 +362,6 @@ $("#mlist").addEventListener("click",e=>{
  if(confirm("Usunąć ten wpis z historii?")){air=air.filter(x=>x!==b.dataset.t);saveAir()}
 });
 $("#mdate").max=new Date().toLocaleDateString("sv-SE");
-
 const IM=("Mieczysław,Izydor,Danuta,Tytus,Edward,Kacper,Lucjan,Seweryn,Marcelina,Wilhelm,Honorata,Arkadiusz,Weronika,Feliks,Paweł,Marcel,Antoni,Małgorzata,Henryk,Sebastian,Agnieszka,Wincenty,Ildefons,Franciszek,Miłosz,Paula,Angelika,Tomasz,Franciszka,Martyna,Ludwika|"+
 "Brygida,Joanna,Błażej,Weronika,Agata,Dorota,Ryszard,Hieronim,Apolonia,Elwira,Olgierd,Eulalia,Grzegorz,Walenty,Jowita,Danuta,Zbigniew,Konstancja,Gabin,Leon,Eleonora,Marta,Damian,Maciej,Cezary,Aleksander,Gabriel,Roman,Antoni|"+
 "Albin,Heliodor,Maryna,Kazimierz,Fryderyk,Róża,Tomasz,Beata,Franciszka,Cezary,Konstanty,Grzegorz,Krystyna,Maciej,Longin,Hilary,Patryk,Edward,Józef,Klaudia,Benedykt,Katarzyna,Oktawian,Marta,Maria,Emanuel,Lidia,Aniela,Eustachy,Amelia,Balbina|"+
@@ -309,7 +386,6 @@ function meta(r){
  if(n)h+=`<div class="meta">🎂 Imieniny obchodzą: ${esc(n)}. Złóż życzenia! 💐</div>`;
  return h;
 }
-
 function render(){
  const days=[0,1,2].map(analyze);
  if(firstLoad){firstLoad=false;if(days[0].none)day=1}
