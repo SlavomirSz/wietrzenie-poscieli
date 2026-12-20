@@ -74,6 +74,11 @@ footer{margin-top:28px;font-size:.78rem;color:var(--soft);text-align:center}
 footer a{color:inherit}
 label.chk{display:inline-flex;align-items:center;gap:6px;font-size:.9rem;color:var(--soft)}
 .meta{margin-top:8px;color:var(--soft);font-size:.9rem}
+.big{font-size:1.1rem;font-weight:800;padding:12px 22px;background:#2f74bf;color:#fff;border:0;box-shadow:0 6px 16px rgba(47,116,191,.35)}
+.hrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.del{border:0;background:transparent;color:var(--soft);padding:2px 8px}
+.addrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+input[type=date]{border:1px solid var(--line);border-radius:12px;padding:7px 10px;background:transparent}
 </style>
 </head>
 <body>
@@ -110,6 +115,16 @@ label.chk{display:inline-flex;align-items:center;gap:6px;font-size:.9rem;color:v
     <ul class="tips" id="tips"></ul>
     <div class="joy"><p id="joy"></p><button id="more">Jeszcze jedna miła myśl 🌼</button></div>
   </div>
+  <section id="mine">
+    <h2>Moja pościel 🛏️</h2>
+    <div class="joy" id="msg" style="margin-top:0"></div>
+    <div style="text-align:center;margin:14px 0"><button id="aired" class="big">🌬️ Pościel się wietrzy!</button></div>
+    <div class="grid" id="mstats"></div>
+    <h2>Historia wietrzenia</h2>
+    <ul class="tips" id="mlist"></ul>
+    <div class="addrow"><input type="date" id="mdate" aria-label="Data wcześniejszego wietrzenia"><button id="madd">Dodaj wcześniejsze wietrzenie</button></div>
+    <div id="mnote" class="meta"></div>
+  </section>
   <footer>Dane pogodowe: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). To wskazówka, nie wyrocznia: spójrz też w niebo. ☁️</footer>
 </main>
 
@@ -223,6 +238,49 @@ function tips(r,sea){
  return l.slice(0,6);
 }
 
+let air=(rd("airings")||[]).filter(x=>!isNaN(new Date(x))).sort();
+const dkey=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+const dsince=t=>Math.round((dkey(new Date())-dkey(new Date(t)))/864e5);
+const ago=n=>n===0?"dziś":n===1?"wczoraj":n+" dni temu";
+const lt=(t,o)=>new Date(t).toLocaleDateString("pl-PL",o);
+function saveAir(){air.sort();wr("airings",air);renderMine()}
+function renderMine(){
+ const n=air.length,last=n?air[n-1]:null,d=n?dsince(last):null;
+ let sc=null;try{if(state){const r=analyze(0);if(!r.none)sc=r.score}}catch(e){}
+ const hint=sc!=null&&sc>=65?" A dziś akurat jest dobra pogoda, więc to świetny moment! ☀️":"";
+ let m;
+ if(!n)m="Tu pojawi się historia wietrzenia. Kliknij przycisk, gdy wywiesisz pościel, a ja będę o tym pamiętać. 🌈";
+ else if(d===0)m="Dziś pościel złapała trochę świeżego powietrza. Pachnie wolnością! 🌼";
+ else if(d<=3)m="Pościel była wietrzona całkiem niedawno, więc jest świeża i zadowolona. Można ją zostawić w spokoju. 😊";
+ else if(d<=9)m="Wszystko gra: pościel jeszcze pachnie świeżością, ale za kilka dni chętnie znów się przewietrzy. 🍃"+hint;
+ else if(d<=19)m="Minęło już trochę czasu. Pościel chętnie złapie odrobinę wiatru! 🌬️"+hint;
+ else m="Pościel tęskni za świeżym powietrzem! Najwyższa pora na wietrzenie, a odwdzięczy się pięknym zapachem. 💙"+hint;
+ $("#msg").innerHTML=(n?`<p><b>Ostatnie wietrzenie: ${ago(d)}</b><br><small>${esc(lt(last,{weekday:"long",day:"numeric",month:"long",year:"numeric"}))}</small></p>`:"")+`<p style="margin:0">${m}</p>`;
+ const ms=air.map(x=>+new Date(x)),iv=[],now=new Date();
+ for(let i=1;i<n;i++)iv.push(Math.round((dkey(new Date(ms[i]))-dkey(new Date(ms[i-1])))/864e5));
+ const mo=ms.filter(t=>{const z=new Date(t);return z.getFullYear()===now.getFullYear()&&z.getMonth()===now.getMonth()}).length;
+ const c=(a,b,t)=>`<div class="f s0"><div class="n">${a}</div><div class="v">${b}</div><div class="t">${t}</div></div>`;
+ $("#mstats").innerHTML=[c("Razem",n,"zapisanych wietrzeń"),c("W tym miesiącu",mo,mo===1?"wietrzenie":"wietrzeń"),c("Średnio co",iv.length?Math.round(avg(iv))+" dni":"–","między wietrzeniami"),c("Najdłuższa przerwa",iv.length?Math.max(...iv)+" dni":"–","bez wietrzenia"),c("Ostatnio",n?ago(d):"–","")].join("");
+ const L=air.slice().reverse().slice(0,10);
+ $("#mlist").innerHTML=n?L.map(t=>`<li class="hrow"><span>🌬️ ${esc(lt(t,{weekday:"short",day:"numeric",month:"long",year:"numeric"}))}, ${esc(new Date(t).toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"}))}</span><button class="del" data-t="${esc(t)}" aria-label="Usuń wpis">✕</button></li>`).join("")+(n>10?`<li>…i ${n-10} starszych wpisów</li>`:""):"<li>Na razie pusto. Pierwsze wietrzenie przed Tobą! 🌤️</li>";
+}
+$("#aired").onclick=()=>{
+ const last=air.length?+new Date(air[air.length-1]):0;
+ if(Date.now()-last<30*60*1000){$("#mnote").textContent="Już zapisane przed chwilą. Pościel dziękuje! 😊";return}
+ $("#mnote").textContent="";air.push(new Date().toISOString());saveAir();
+};
+$("#madd").onclick=()=>{
+ const v=$("#mdate").value;if(!v){$("#mnote").textContent="Wybierz najpierw datę.";return}
+ const t=new Date(v+"T12:00:00");
+ if(t>new Date()){$("#mnote").textContent="Ta data jeszcze nie nadeszła. 😉";return}
+ $("#mnote").textContent="";air.push(t.toISOString());$("#mdate").value="";saveAir();
+};
+$("#mlist").addEventListener("click",e=>{
+ const b=e.target.closest(".del");if(!b)return;
+ if(confirm("Usunąć ten wpis z historii?")){air=air.filter(x=>x!==b.dataset.t);saveAir()}
+});
+$("#mdate").max=new Date().toLocaleDateString("sv-SE");
+
 const IM=("Mieczysław,Izydor,Danuta,Tytus,Edward,Kacper,Lucjan,Seweryn,Marcelina,Wilhelm,Honorata,Arkadiusz,Weronika,Feliks,Paweł,Marcel,Antoni,Małgorzata,Henryk,Sebastian,Agnieszka,Wincenty,Ildefons,Franciszek,Miłosz,Paula,Angelika,Tomasz,Franciszka,Martyna,Ludwika|"+
 "Brygida,Joanna,Błażej,Weronika,Agata,Dorota,Ryszard,Hieronim,Apolonia,Elwira,Olgierd,Eulalia,Grzegorz,Walenty,Jowita,Danuta,Zbigniew,Konstancja,Gabin,Leon,Eleonora,Marta,Damian,Maciej,Cezary,Aleksander,Gabriel,Roman,Antoni|"+
 "Albin,Heliodor,Maryna,Kazimierz,Fryderyk,Róża,Tomasz,Beata,Franciszka,Cezary,Konstanty,Grzegorz,Krystyna,Maciej,Longin,Hilary,Patryk,Edward,Józef,Klaudia,Benedykt,Katarzyna,Oktawian,Marta,Maria,Emanuel,Lidia,Aniela,Eustachy,Amelia,Balbina|"+
@@ -275,7 +333,7 @@ function render(){
   const inw=!r.none&&x.h>=r.start&&x.h<r.end;
   return `<div class="col ${inw?"w":""} ${x.ok?"":"off"}" title="${pad(x.h)}:00, ocena ${x.s}"><i style="height:${Math.max(4,x.s*0.62)}px;background:${col(x.s)}"></i>${pad(x.h)}</div>`;
  }).join("");
- $("#status").hidden=true;$("#app").hidden=false;
+ $("#status").hidden=true;$("#app").hidden=false;renderMine();
 }
 
 function fail(msg){
@@ -325,7 +383,7 @@ $("#gps").onclick=()=>{
   err=>{$("#panelmsg").textContent=(err.code===1?"Brak zgody na lokalizację":"Nie udało się ustalić lokalizacji ("+err.message+")")+". Wpisz miejscowość ręcznie."},
   {timeout:10000});
 };
-go();
+renderMine();go();
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 </script>
 </body>
