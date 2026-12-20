@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Czy dziś wietrzymy pościel?</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#4a8fd6">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wietrzenie">
 <meta name="description" content="Sprawdź, czy dziś jest dobry dzień, żeby wywiesić pościel na balkonie: pogoda, wilgotność, wiatr, opady, smog i pyłki.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%8F%EF%B8%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -68,6 +73,7 @@ ul.tips li{background:var(--card);border:1px solid var(--line);border-radius:14p
 footer{margin-top:28px;font-size:.78rem;color:var(--soft);text-align:center}
 footer a{color:inherit}
 label.chk{display:inline-flex;align-items:center;gap:6px;font-size:.9rem;color:var(--soft)}
+.meta{margin-top:8px;color:var(--soft);font-size:.9rem}
 </style>
 </head>
 <body>
@@ -142,6 +148,7 @@ function hourScore(x){
  if(x.pr>0.1)s-=55; s-=x.pop*0.4;
  if(x.rh>90)s-=30;else if(x.rh>80)s-=20;else if(x.rh>70)s-=10;else if(x.rh>60)s-=4;
  if(x.dew!=null&&x.t-x.dew<2)s-=10;
+ if(x.vpd!=null){if(x.vpd<0.2)s-=12;else if(x.vpd<0.4)s-=6;else if(x.vpd>=0.8)s+=4}
  if(x.w<4)s-=8;else if(x.w>45)s-=45;else if(x.w>35)s-=25;else if(x.w>28)s-=8;
  if(x.g>55)s-=25;else if(x.g>45)s-=10;
  if(x.t<-10)s-=30;else if(x.t<-3)s-=12;else if(x.t<3)s-=5;else if(x.t>32)s-=12;
@@ -157,7 +164,7 @@ function analyze(d){
  for(let h=0;h<24;h++){
   const i=d*24+h,ai=A?A.time.indexOf(H.time[i]):-1;
   const pol=ai>=0?POLLEN.map(k=>A[k]&&A[k][ai]).filter(v=>v!=null):[];
-  const x={h,t:H.temperature_2m[i],rh:H.relative_humidity_2m[i],dew:H.dew_point_2m[i],pop:H.precipitation_probability[i]||0,pr:H.precipitation[i]||0,cl:H.cloud_cover[i],w:H.wind_speed_10m[i],g:H.wind_gusts_10m[i],uv:H.uv_index[i]||0,pm:ai>=0?A.pm2_5[ai]:null,pol:pol.length?pol.reduce((a,b)=>a+b,0):null};
+  const x={h,t:H.temperature_2m[i],rh:H.relative_humidity_2m[i],dew:H.dew_point_2m[i],pop:H.precipitation_probability[i]||0,pr:H.precipitation[i]||0,cl:H.cloud_cover[i],w:H.wind_speed_10m[i],g:H.wind_gusts_10m[i],uv:H.uv_index[i]||0,vpd:H.vapour_pressure_deficit?H.vapour_pressure_deficit[i]:null,pm:ai>=0?A.pm2_5[ai]:null,pol:pol.length?pol.reduce((a,b)=>a+b,0):null};
   x.s=hourScore(x);x.ok=h>=Math.max(9,nowH)&&h<=17&&h<=sunF-2;
   hours.push(x);
  }
@@ -170,7 +177,7 @@ function analyze(d){
   if(!best||sc>best.sc)best={sc,seg};
  }
  const seg=best.seg,nn=k=>seg.map(x=>x[k]).filter(z=>z!=null);
- r.a={t:avg(nn("t")),rh:avg(nn("rh")),w:avg(nn("w")),g:Math.max(...nn("g")),pop:Math.max(...nn("pop")),pr:nn("pr").reduce((a,b)=>a+b,0),cl:avg(nn("cl")),uv:Math.max(...nn("uv")),pm:nn("pm").length?Math.max(...nn("pm")):null,pol:nn("pol").length?Math.max(...nn("pol")):null};
+ r.a={t:avg(nn("t")),rh:avg(nn("rh")),w:avg(nn("w")),g:Math.max(...nn("g")),pop:Math.max(...nn("pop")),pr:nn("pr").reduce((a,b)=>a+b,0),cl:avg(nn("cl")),uv:Math.max(...nn("uv")),pm:nn("pm").length?Math.max(...nn("pm")):null,pol:nn("pol").length?Math.max(...nn("pol")):null,vpd:nn("vpd").length?avg(nn("vpd")):null};
  r.start=seg[0].h;r.end=seg[seg.length-1].h+1;
  let s=Math.round(best.sc),rain=r.a.pop>=70||r.a.pr>0.2;
  if(rain)s=Math.min(s,35);
@@ -192,6 +199,7 @@ function factors(a,sea){
  f.push({n:"Temperatura",v:Math.round(t)+"°C",s:t>=8&&t<=28?0:(t>=0&&t<8)||(t>28&&t<=32)?1:2,t:t<0?"mroźnie, ale odświeża":t<8?"chłodnawo":t<=28?"przyjemnie":"upalnie"});
  f.push({n:"Wilgotność",v:Math.round(a.rh)+"%",s:a.rh<60?0:a.rh<75?1:2,t:a.rh<60?"powietrze suche, super":a.rh<75?"może być":"pościel będzie wilgotna"});
  f.push({n:"Wiatr",v:Math.round(a.w)+" km/h",s:a.w>=8&&a.w<=28?0:(a.w>=4&&a.w<8)||(a.w>28&&a.w<=40)?1:2,t:a.w<4?"prawie bezwietrznie":a.w<8?"leciutki wietrzyk":a.w<=28?"idealny wietrzyk":a.w<=40?"mocny, przypnij":"za silny, odfrunie"});
+ if(a.vpd!=null){const k=a.vpd*(1+Math.min(a.w,30)/15),h=Math.min(12,Math.max(1,Math.round(6/Math.max(k,0.01))));f.push({n:"Siła schnięcia",v:k<0.3?"słaba":k<0.8?"umiarkowana":k<1.6?"dobra":"świetna",s:k<0.3?2:k<0.8?1:0,t:k<0.3?"pościel nie wyschnie":"wyschnie w ok. "+h+" h"})}
  f.push({n:"Opady",v:Math.round(a.pop)+"%",s:a.pop<20&&a.pr<0.1?0:a.pop<50&&a.pr<0.2?1:2,t:a.pop<20?"sucho":a.pop<50?"mała szansa":"zabierz pościel"});
  f.push({n:"Słońce i chmury",v:"UV "+Math.round(a.uv),s:a.uv>=7?1:0,t:(a.cl<30?"słonecznie":a.cl<70?"częściowo":"pochmurno")+(a.uv>=7?", kolory mogą blaknąć":"")});
  if(a.pm!=null)f.push({n:"Smog (PM2,5)",v:Math.round(a.pm)+" µg/m³",s:a.pm<=12?0:a.pm<=20?1:2,t:a.pm<=12?"czyste powietrze":a.pm<=20?"jest ok":"powietrze brudne"});
@@ -215,6 +223,31 @@ function tips(r,sea){
  return l.slice(0,6);
 }
 
+const IM=("Mieczysław,Izydor,Danuta,Tytus,Edward,Kacper,Lucjan,Seweryn,Marcelina,Wilhelm,Honorata,Arkadiusz,Weronika,Feliks,Paweł,Marcel,Antoni,Małgorzata,Henryk,Sebastian,Agnieszka,Wincenty,Ildefons,Franciszek,Miłosz,Paula,Angelika,Tomasz,Franciszka,Martyna,Ludwika|"+
+"Brygida,Joanna,Błażej,Weronika,Agata,Dorota,Ryszard,Hieronim,Apolonia,Elwira,Olgierd,Eulalia,Grzegorz,Walenty,Jowita,Danuta,Zbigniew,Konstancja,Gabin,Leon,Eleonora,Marta,Damian,Maciej,Cezary,Aleksander,Gabriel,Roman,Antoni|"+
+"Albin,Heliodor,Maryna,Kazimierz,Fryderyk,Róża,Tomasz,Beata,Franciszka,Cezary,Konstanty,Grzegorz,Krystyna,Maciej,Longin,Hilary,Patryk,Edward,Józef,Klaudia,Benedykt,Katarzyna,Oktawian,Marta,Maria,Emanuel,Lidia,Aniela,Eustachy,Amelia,Balbina|"+
+"Hugo,Franciszek,Ryszard,Izydor,Wincenty,Celestyn,Herman,Dionizy,Maria,Michał,Leon,Juliusz,Marcin,Waleriana,Anastazja,Bernadetta,Robert,Bogusław,Adolf,Czesław,Anzelm,Leonia,Wojciech,Jerzy,Marek,Marcelina,Zyta,Ludwik,Katarzyna,Mariusz|"+
+"Józef,Atanazy,Maria,Monika,Irena,Judyta,Gizela,Stanisław,Grzegorz,Izydor,Ignacy,Pankracy,Serwacy,Bonifacy,Zofia,Andrzej,Weronika,Eryk,Iwo,Bernardyn,Wiktor,Julia,Iwona,Joanna,Urban,Filip,Magdalena,Emil,Maksymilian,Feliks,Petronela|"+
+"Jakub,Marcelin,Leszek,Franciszek,Bonifacy,Norbert,Robert,Maksym,Pelagia,Bogumił,Barnaba,Onufry,Antoni,Elżbieta,Jolanta,Alina,Laura,Marek,Gerwazy,Rafał,Alicja,Paulina,Zenon,Jan,Wilhelm,Paweł,Władysław,Leon,Piotr,Emilia|"+
+"Halina,Urban,Jacek,Elżbieta,Antoni,Dominika,Cyryl,Edgar,Weronika,Filip,Benedykt,Jan,Małgorzata,Kamil,Henryk,Eustachy,Alan,Szymon,Wincenty,Hieronim,Daniel,Magdalena,Brygida,Krystyna,Krzysztof,Anna,Lilia,Wiktor,Marta,Julita,Ignacy|"+
+"Nadzieja,Gustaw,Lidia,Dominik,Oswald,Sława,Kajetan,Cyriak,Roman,Wawrzyniec,Zuzanna,Klara,Hipolit,Maksymilian,Maria,Stefan,Liliana,Helena,Bolesław,Bernard,Joanna,Cezary,Róża,Bartłomiej,Ludwik,Aleksander,Monika,Augustyn,Jan,Szczęsny,Rajmund|"+
+"Idzi,Stefan,Zofia,Rozalia,Dorota,Beata,Regina,Maria,Piotr,Mikołaj,Jacek,Gwidon,Eugenia,Roksana,Albin,Edyta,Franciszek,Irena,Januaria,Filipa,Mateusz,Tomasz,Tekla,Gerard,Aureliusz,Justyna,Damian,Wacław,Michał,Hieronim|"+
+"Teresa,Teofil,Gerard,Franciszek,Placyd,Artur,Marek,Brygida,Dionizy,Franciszek,Aleksander,Maksymilian,Edward,Liwia,Teresa,Jadwiga,Ignacy,Łukasz,Piotr,Irena,Urszula,Filip,Marlena,Rafał,Marcin,Lucjan,Sabina,Szymon,Euzebia,Zenobia,Wolfgang|"+
+"Seweryn,Bohdan,Sylwia,Karol,Elżbieta,Feliks,Antoni,Wiktoryn,Teodor,Leon,Marcin,Witold,Stanisław,Rufin,Albert,Edmund,Grzegorz,Roman,Seweryna,Rafał,Janusz,Cecylia,Klemens,Flora,Katarzyna,Konrad,Waleria,Zdzisław,Błażej,Andrzej|"+
+"Natalia,Aurelia,Franciszek,Barbara,Saba,Mikołaj,Ambroży,Maria,Leokadia,Daniel,Damazy,Dagmara,Łucja,Alfred,Nina,Albina,Łazarz,Bogusław,Dariusz,Dominik,Tomasz,Zenon,Wiktoria,Adam,Eugenia,Szczepan,Jan,Teofila,Dawid,Eugeniusz,Sylwester").split("|").map(m=>m.split(","));
+function meta(r){
+ const d=state.w.daily,dl=d.daylight_duration,t=k=>d[k][r.d].slice(11,16);
+ let h=`<div class="meta">🌅 ${t("sunrise")} · 🌇 ${t("sunset")}`;
+ if(dl&&dl[r.d]!=null){
+  const m=Math.round(dl[r.d]/60),dd=dl[0]!=null&&dl[1]!=null?Math.round((dl[1]-dl[0])/60):0;
+  h+=` · dzień trwa ${Math.floor(m/60)} h ${m%60} min`+(dd?`, a z każdym dniem jest ${dd>0?"dłuższy":"krótszy"} o ${Math.abs(dd)} min`:"");
+ }
+ h+="</div>";
+ const n=(IM[+r.date.slice(5,7)-1]||[])[+r.date.slice(8,10)-1];
+ if(n)h+=`<div class="meta">🎂 Imieniny obchodzą: ${esc(n)}. Złóż życzenia! 💐</div>`;
+ return h;
+}
+
 function render(){
  const days=[0,1,2].map(analyze);
  if(firstLoad){firstLoad=false;if(days[0].none)day=1}
@@ -226,13 +259,13 @@ function render(){
  }).join("");
  const r=days[day],sea=season(r.date);
  if(r.none){
-  $("#sheet").innerHTML=`<div class="emoji">🌙</div><div class="verdict">Na dziś już po wietrzeniu</div><p class="vsub">Zajrzyj do jutra, tam może być pięknie.</p>`;
+  $("#sheet").innerHTML=`<div class="emoji">🌙</div><div class="verdict">Na dziś już po wietrzeniu</div><p class="vsub">Zajrzyj do jutra, tam może być pięknie.</p>${meta(r)}`;
   $("#factors").innerHTML="";$("#tips").innerHTML="";
  }else{
   const tr=tier(r.score);
   $("#sheet").innerHTML=`<div class="emoji">${tr.e}</div><div class="verdict">${tr.t}</div><p class="vsub">${tr.sub}</p>
    <div class="score"><div class="bar" role="meter" aria-valuenow="${r.score}" aria-valuemin="0" aria-valuemax="100"><i style="width:${r.score}%;background:${col(r.score)}"></i></div><div class="scoretxt">Ocena ${r.score} na 100</div></div>
-   <div class="win">⏰ Najlepsze okno: ${pad(r.start)}:00–${pad(r.end)}:00</div>`;
+   <div class="win">⏰ Najlepsze okno: ${pad(r.start)}:00–${pad(r.end)}:00</div>${meta(r)}`;
   $("#factors").innerHTML=factors(r.a,sea).map(f=>`<div class="f s${f.s}"><div class="n">${f.n}</div><div class="v">${esc(f.v)}</div><div class="t">${f.t}</div></div>`).join("");
   $("#tips").innerHTML=tips(r,sea).map(t=>`<li>${t}</li>`).join("");
   $("#joy").textContent=pick(tr.m);
@@ -256,7 +289,7 @@ async function go(){
  const q=`latitude=${loc.lat}&longitude=${loc.lon}`;
  try{
   const [w,a]=await Promise.all([
-   fetch(`https://api.open-meteo.com/v1/forecast?${q}&current=temperature_2m&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,precipitation,cloud_cover,wind_speed_10m,wind_gusts_10m,uv_index&daily=sunrise,sunset&wind_speed_unit=kmh&timezone=auto&forecast_days=3`).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}),
+   fetch(`https://api.open-meteo.com/v1/forecast?${q}&current=temperature_2m&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,precipitation,cloud_cover,wind_speed_10m,wind_gusts_10m,uv_index,vapour_pressure_deficit&daily=sunrise,sunset,daylight_duration&wind_speed_unit=kmh&timezone=auto&forecast_days=3`).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}),
    fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}&hourly=pm2_5,${POLLEN.join(",")}&timezone=auto&forecast_days=3`).then(r=>r.ok?r.json():null).catch(()=>null)
   ]);
   state={w,a};firstLoad=true;day=0;
@@ -293,6 +326,7 @@ $("#gps").onclick=()=>{
   {timeout:10000});
 };
 go();
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 </script>
 </body>
 </html>
