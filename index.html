@@ -75,6 +75,7 @@ footer a{color:inherit}
 label.chk{display:inline-flex;align-items:center;gap:6px;font-size:.9rem;color:var(--soft)}
 .meta{margin-top:8px;color:var(--soft);font-size:.9rem}
 .big{font-size:1.1rem;font-weight:800;padding:12px 22px;background:#2f74bf;color:#fff;border:0;box-shadow:0 6px 16px rgba(47,116,191,.35)}
+#app[hidden]~#app2{display:none}
 .hrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .del{border:0;background:transparent;color:var(--soft);padding:2px 8px}
 .addrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
@@ -107,6 +108,9 @@ input[type=date]{border:1px solid var(--line);border-radius:12px;padding:7px 10p
     <div class="sheetwrap"><span class="pin l"></span><span class="pin r"></span>
       <div class="sheet" id="sheet"></div>
     </div>
+  </div>
+  <div id="quick" style="text-align:center;margin:18px 0 4px"><button id="aired" class="big">🌬️ Pościel się wietrzy!</button><div class="meta" id="qlast"></div></div>
+  <div id="app2">
     <h2>Co wpływa na wynik</h2>
     <div class="grid" id="factors"></div>
     <h2>Godzina po godzinie</h2>
@@ -118,7 +122,6 @@ input[type=date]{border:1px solid var(--line);border-radius:12px;padding:7px 10p
   <section id="mine">
     <h2>Moja pościel 🛏️</h2>
     <div class="joy" id="msg" style="margin-top:0"></div>
-    <div style="text-align:center;margin:14px 0"><button id="aired" class="big">🌬️ Pościel się wietrzy!</button></div>
     <div class="grid" id="mstats"></div>
     <h2>Historia wietrzenia</h2>
     <ul class="tips" id="mlist"></ul>
@@ -256,6 +259,7 @@ function renderMine(){
  else if(d<=19)m="Minęło już trochę czasu. Pościel chętnie złapie odrobinę wiatru! 🌬️"+hint;
  else m="Pościel tęskni za świeżym powietrzem! Najwyższa pora na wietrzenie, a odwdzięczy się pięknym zapachem. 💙"+hint;
  $("#msg").innerHTML=(n?`<p><b>Ostatnie wietrzenie: ${ago(d)}</b><br><small>${esc(lt(last,{weekday:"long",day:"numeric",month:"long",year:"numeric"}))}</small></p>`:"")+`<p style="margin:0">${m}</p>`;
+ $("#qlast").textContent=n?"Ostatnie wietrzenie: "+ago(d):"Jeszcze bez zapisanego wietrzenia";
  const ms=air.map(x=>+new Date(x)),iv=[],now=new Date();
  for(let i=1;i<n;i++)iv.push(Math.round((dkey(new Date(ms[i]))-dkey(new Date(ms[i-1])))/864e5));
  const mo=ms.filter(t=>{const z=new Date(t);return z.getFullYear()===now.getFullYear()&&z.getMonth()===now.getMonth()}).length;
@@ -266,8 +270,8 @@ function renderMine(){
 }
 $("#aired").onclick=()=>{
  const last=air.length?+new Date(air[air.length-1]):0;
- if(Date.now()-last<30*60*1000){$("#mnote").textContent="Już zapisane przed chwilą. Pościel dziękuje! 😊";return}
- $("#mnote").textContent="";air.push(new Date().toISOString());saveAir();
+ if(Date.now()-last<30*60*1000){$("#qlast").textContent="Już zapisane przed chwilą. Pościel dziękuje! 😊";return}
+ air.push(new Date().toISOString());saveAir();$("#qlast").textContent="Zapisane! Pościel dziękuje. 🌼";
 };
 $("#madd").onclick=()=>{
  const v=$("#mdate").value;if(!v){$("#mnote").textContent="Wybierz najpierw datę.";return}
